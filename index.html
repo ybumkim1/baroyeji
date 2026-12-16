@@ -70,6 +70,10 @@ h2 small{font-size:13px;color:var(--sub);font-weight:500}
 .tag{position:absolute;left:8px;top:8px;background:var(--acc);color:#fff;font-weight:800;border-radius:8px;padding:1px 8px;font-size:13px;z-index:1}
 .left{position:absolute;right:8px;bottom:8px;background:rgba(29,27,32,.8);color:#fff;font-size:12px;font-weight:700;border-radius:8px;padding:2px 8px;z-index:1}
 .pc.out{opacity:.5;cursor:not-allowed}
+.left.re{background:var(--acc)}
+.ship{position:absolute;left:8px;bottom:8px;background:#e7f6ef;color:#0f7b54;font-size:12px;font-weight:800;border-radius:8px;padding:2px 8px;z-index:1}
+.ci .t em{display:inline-block;font-style:normal;font-size:12px;font-weight:800;border-radius:6px;padding:1px 6px;margin:2px 4px 0 0}
+em.now{background:#e7f6ef;color:#0f7b54}em.re{background:var(--acc2);color:var(--acc)}
 .empty{color:var(--sub);text-align:center;padding:24px 0;font-size:15px}
 </style>
   <h2>1. 상품 담기 <small>번호나 이름으로 검색</small></h2>
@@ -178,6 +182,7 @@ details.terms{font-size:13px;color:var(--sub);margin-top:6px}
       <button type="button" class="ghost" id="copyAcct" style="margin-top:10px;width:100%">계좌번호 복사</button>
     </div>
     <div id="dPayCard" hidden><b class="n">카드결제</b><div class="muted" id="dCardNote"></div></div>
+    <div class="shipNote re" id="dRe" hidden></div>
     <div style="margin-top:12px" id="dLines"></div>
   </div>
   <p class="muted" id="dDue"></p>
@@ -230,10 +235,13 @@ details.terms{font-size:13px;color:var(--sub);margin-top:6px}
 .chips{display:flex;flex-wrap:wrap;gap:8px}
 .chips button{min-width:56px;height:42px;padding:0 14px;border-radius:12px;border:1px solid #d9d2dc;background:#fff;font-weight:600;cursor:pointer}
 .chips button[aria-pressed=true]{border-color:var(--acc);background:var(--acc2);color:var(--acc);font-weight:800}
+.chips button.x{color:#b9b2bd;background:#f4f2f5;border-style:dashed;text-decoration:line-through;font-weight:500}
 .sheet .foot{display:flex;align-items:center;gap:12px;margin-top:18px}
 .sheet .foot .pri{flex:1}
 #lb{position:fixed;inset:0;background:rgba(20,16,22,.9);display:none;align-items:center;justify-content:center;z-index:60;padding:20px;cursor:zoom-out}
 #lb img{max-width:100%;max-height:86vh;border-radius:14px}
+.shipNote{margin-top:14px;border-radius:12px;padding:10px 12px;font-size:14px;font-weight:700}
+.shipNote.now{background:#e7f6ef;color:#0f7b54}.shipNote.re{background:var(--acc2);color:var(--acc)}
 .toast{position:fixed;left:50%;bottom:96px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:999px;padding:10px 18px;font-weight:700;font-size:14px;z-index:70;display:none;white-space:nowrap}
 </style>
 <div class="sheetBg" id="sBg"></div>
@@ -243,6 +251,7 @@ details.terms{font-size:13px;color:var(--sub);margin-top:6px}
     <button type="button" class="im" id="sImg" aria-label="사진 크게 보기"></button>
     <div><span class="tag" id="sNo" style="position:static;display:inline-block"></span><h3 id="sName"></h3><b id="sPrice"></b><div class="muted" id="sMemo"></div></div>
   </div>
+  <div class="shipNote" id="sShip"></div>
   <div id="sColorW"><label>칼라</label><div class="chips" id="sColor"></div></div>
   <div id="sSizeW"><label>사이즈</label><div class="chips" id="sSize"></div></div>
   <div class="foot">
@@ -258,7 +267,7 @@ details.terms{font-size:13px;color:var(--sub);margin-top:6px}
 <script>
 {
 /* ▼ GitHub Pages 등 외부 주소로 쓸 때만: 구글 웹 앱 주소(…/exec)를 따옴표 안에 넣으세요. 구글 주소로 쓸 땐 비워둬도 됩니다. */
-const API_URL = 'https://script.google.com/macros/s/AKfy……/exec';
+const API_URL = 'https://script.google.com/macros/s/AKfycbxPj8JIhcIXWw3_brFX6KkYuDIJ5BMtEliN3tb28EEHDRnOnUgnC5rfN5RqQa9suXxf/exec';
 
 const $ = id => document.getElementById(id);
 const won = n => Number(n || 0).toLocaleString('ko-KR') + '원';
@@ -279,6 +288,9 @@ function call(fn, data) {
     : fetch(API_URL, { method: 'POST', body: JSON.stringify({ action, data }) });
   return req.then(r => r.json()).then(j => { if (!j.ok) throw new Error(j.error); return j.result; });
 }
+const reOn = () => !!(cfg && cfg.reorder && cfg.reorder.on);
+const reDays = () => (cfg && cfg.reorder && cfg.reorder.days) || 10;
+const blocked = p => p.remaining === 0 && !reOn();
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 1600); }
 
 /* ── 탭 ── */
@@ -309,13 +321,17 @@ function renderGrid() {
   $('noHit').hidden = list.length > 0 || !cfg.products.length;
   if (!cfg.products.length) { box.appendChild(el('div', 'empty', '판매 중인 상품이 아직 없어요.')); return; }
   list.forEach(p => {
-    const out = p.remaining === 0, b = el('button', 'pc' + (out ? ' out' : '')); b.type = 'button';
-    b.setAttribute('aria-label', p.no + '번 ' + p.name + ' ' + won(p.price) + (out ? ' 품절' : ''));
+    const out = blocked(p), re = p.remaining === 0 && !out, b = el('button', 'pc' + (out ? ' out' : '')); b.type = 'button';
+    b.setAttribute('aria-label', p.no + '번 ' + p.name + ' ' + won(p.price) + (out ? ' 품절' : re ? ' 리오더' : ' 배송 약 ' + reDays() + '일'));
     const im = el('div', 'img', p.no);
     im.appendChild(el('span', 'tag', p.no + '번'));
     if (p.photo) { const i = document.createElement('img'); i.src = p.photo; i.alt = ''; i.loading = 'lazy'; i.referrerPolicy = 'no-referrer'; i.onerror = () => i.remove(); im.appendChild(i); }
     if (out) im.appendChild(el('span', 'left', '품절'));
-    else if (p.remaining !== null && p.remaining <= 5) im.appendChild(el('span', 'left', p.remaining + '개 남음'));
+    else if (re) im.appendChild(el('span', 'left re', '리오더 · 약 ' + reDays() + '일'));
+    else {
+      im.appendChild(el('span', 'ship', '배송 약 ' + reDays() + '일'));
+      if (p.remaining != null && p.remaining <= 5) im.appendChild(el('span', 'left', p.remaining + '개 남음'));
+    }
     const bd = el('div', 'b'); bd.append(el('div', 'nm', p.name), el('div', 'pr', won(p.price)));
     b.append(im, bd);
     b.onclick = () => { if (out) toast('품절된 상품이에요'); else openSheet(p); };
@@ -326,38 +342,83 @@ $('q').oninput = renderGrid;
 $('q').onkeydown = e => {
   if (e.key !== 'Enter') return;
   const q = $('q').value.trim(), p = cfg.products.find(x => x.no === q);
-  if (p && p.remaining !== 0) { $('q').blur(); openSheet(p); }
+  if (p && !blocked(p)) { $('q').blur(); openSheet(p); }
 };
 
 /* ── 상품 선택 시트 ── */
+/* 칼라·사이즈별 재고: 이 조합에 남은 수량 (장바구니에 담은 것 빼고). 재고 구분이 없으면 null */
+const optKey = (c, z) => [c, z].filter(Boolean).join('/');
+function optLeft(p, c, z, skip) {
+  if (!p.opts) return null;
+  const k = optKey(c, z), base = p.opts[k] || 0;
+  return Math.max(0, base - cart.filter(x => x.no === p.no && x !== skip && optKey(x.color, x.size) === k).reduce((a, x) => a + x.qty, 0));
+}
+/* 칼라(또는 사이즈) 하나가 통째로 품절인지 */
+function chipOut(p, key, v) {
+  if (!p.opts || reOn()) return false;
+  if (key === 'color') return (p.sizes.length ? p.sizes : ['']).every(z => optLeft(p, v, z) === 0);
+  const cs = sel.color ? [sel.color] : (p.colors.length ? p.colors : ['']);
+  return cs.every(c => optLeft(p, c, v) === 0);
+}
 function chips(box, arr, key) {
   box.textContent = '';
   arr.forEach(v => {
-    const b = el('button', '', v); b.type = 'button'; b.setAttribute('aria-pressed', String(sel[key] === v));
-    b.onclick = () => { sel[key] = v; chips(box, arr, key); $('sErr').textContent = ''; };
+    const out = chipOut(cur, key, v);
+    const b = el('button', out ? 'x' : '', out ? v + ' 품절' : v); b.type = 'button'; b.setAttribute('aria-pressed', String(sel[key] === v));
+    if (out) b.setAttribute('aria-disabled', 'true');
+    b.onclick = () => {
+      if (out) { toast(v + ' 품절이에요'); return; }
+      sel[key] = v;
+      if (key === 'color' && sel.size && cur.opts && !reOn() && optLeft(cur, sel.color, sel.size) === 0) sel.size = '';
+      paintChips(); $('sErr').textContent = ''; shipNote();
+    };
     box.appendChild(b);
   });
 }
+function paintChips() { chips($('sColor'), cur.colors, 'color'); chips($('sSize'), cur.sizes, 'size'); }
 function openSheet(p) {
   cur = p; sel = { color: p.colors.length === 1 ? p.colors[0] : '', size: p.sizes.length === 1 ? p.sizes[0] : '', qty: 1 };
+  if (p.opts && !reOn()) { if (sel.color && chipOut(p, 'color', sel.color)) sel.color = ''; if (sel.size && chipOut(p, 'size', sel.size)) sel.size = ''; }
   $('sNo').textContent = p.no + '번'; $('sName').textContent = p.name; $('sPrice').textContent = won(p.price);
   $('sMemo').textContent = p.memo || '';
   $('sImg').style.backgroundImage = p.photo ? 'url("' + p.photo.replace(/"/g, '') + '")' : 'none';
   $('sImg').textContent = p.photo ? '' : p.no; $('sImg').disabled = !p.photo;
   $('sColorW').hidden = !p.colors.length; $('sSizeW').hidden = !p.sizes.length;
-  chips($('sColor'), p.colors, 'color'); chips($('sSize'), p.sizes, 'size');
-  $('sQty').textContent = '1'; $('sErr').textContent = '';
+  paintChips();
+  $('sQty').textContent = '1'; $('sErr').textContent = ''; shipNote();
   $('sBg').style.display = 'block'; $('sheet').style.display = 'block';
+}
+/* 장바구니에 이미 담긴 같은 상품 수량을 빼고 남은 바로배송 재고 */
+function leftNow(p, skip) {
+  if (p.opts) {
+    const picked = (!p.colors.length || sel.color) && (!p.sizes.length || sel.size);
+    return picked ? optLeft(p, sel.color, sel.size, skip) : Infinity;
+  }
+  if (p.remaining == null) return Infinity;
+  return Math.max(0, p.remaining - cart.filter(c => c.no === p.no && c !== skip).reduce((a, c) => a + c.qty, 0));
+}
+function shipNote() {
+  const p = cur, left = leftNow(p), n = $('sShip');
+  if (p.opts && !reOn() && left !== Infinity && left < sel.qty) {
+    n.className = 'shipNote re'; n.textContent = left ? '이 칼라·사이즈는 ' + left + '개 남았어요.' : '이 칼라·사이즈는 품절이에요.'; return;
+  }
+  if (left >= sel.qty) { n.className = 'shipNote now'; n.textContent = '✓ ' + (cfg.reorder.instock || ('배송은 약 ' + reDays() + '일 걸려요.')) + (p.opts && left !== Infinity && left <= 3 ? ' (' + left + '개 남음)' : ''); }
+  else if (left > 0) { n.className = 'shipNote re'; n.textContent = left + '개는 바로배송, 나머지 ' + (sel.qty - left) + '개는 리오더(약 ' + reDays() + '일 뒤 발송)로 접수돼요.'; }
+  else { n.className = 'shipNote re'; n.textContent = '리오더 상품 · 주문 후 약 ' + reDays() + '일 뒤 발송돼요.'; }
 }
 function closeSheet() { $('sBg').style.display = 'none'; $('sheet').style.display = 'none'; }
 $('sX').onclick = closeSheet; $('sBg').onclick = closeSheet;
-$('sMinus').onclick = () => { sel.qty = Math.max(1, sel.qty - 1); $('sQty').textContent = sel.qty; };
-$('sPlus').onclick = () => { sel.qty = Math.min(50, sel.qty + 1); $('sQty').textContent = sel.qty; };
+$('sMinus').onclick = () => { sel.qty = Math.max(1, sel.qty - 1); $('sQty').textContent = sel.qty; shipNote(); };
+$('sPlus').onclick = () => { sel.qty = Math.min(50, sel.qty + 1); $('sQty').textContent = sel.qty; shipNote(); };
 $('sImg').onclick = () => { if (cur && cur.photo) { const lb = $('lb'); lb.querySelector('img').src = cur.photo.replace('sz=w800', 'sz=w1600'); lb.style.display = 'flex'; } };
 $('lb').onclick = () => $('lb').style.display = 'none';
 $('sAdd').onclick = () => {
   if (cur.colors.length && !sel.color) { $('sErr').textContent = '칼라를 골라주세요.'; return; }
   if (cur.sizes.length && !sel.size) { $('sErr').textContent = '사이즈를 골라주세요.'; return; }
+  if (cur.opts && !reOn()) {
+    const left = optLeft(cur, sel.color, sel.size);
+    if (left < sel.qty) { $('sErr').textContent = left ? '이 칼라·사이즈는 ' + left + '개까지 담을 수 있어요.' : '이 칼라·사이즈는 품절이에요.'; return; }
+  }
   const same = cart.find(c => c.no === cur.no && c.color === sel.color && c.size === sel.size);
   if (same) same.qty = Math.min(50, same.qty + sel.qty);
   else cart.push({ no: cur.no, color: sel.color, size: sel.size, qty: sel.qty });
@@ -372,14 +433,25 @@ function renderCart() {
   cart = cart.filter(c => prod(c.no));
   $('cartCnt').textContent = cart.reduce((a, c) => a + c.qty, 0) + '개';
   if (!cart.length) { const e = el('div', 'empty'); e.append('아직 담은 상품이 없어요.', document.createElement('br'), '위에서 상품을 눌러 담아주세요.'); box.appendChild(e); calc(); return; }
+  const pool = {};
   cart.forEach((c, i) => {
     const p = prod(c.no), row = el('div', 'ci'), th = el('div', 'th', p.photo ? '' : p.no);
+    const pk = p.opts ? c.no + '|' + optKey(c.color, c.size) : c.no;
+    if (!(pk in pool)) pool[pk] = p.opts ? (p.opts[optKey(c.color, c.size)] || 0) : (p.remaining == null ? Infinity : p.remaining);
+    const now = Math.min(c.qty, pool[pk]), later = c.qty - now; pool[pk] -= now;
     if (p.photo) th.style.backgroundImage = 'url("' + p.photo.replace(/"/g, '') + '")';
     const t = el('div', 't'); t.append(el('b', '', p.no + '번 ' + p.name), el('span', '', [c.color, c.size].filter(Boolean).join(' / ') || '기본'));
     const st = el('div', 'step'), m = el('button', '', '−'), o = el('output', '', String(c.qty)), pl = el('button', '', '+');
     m.type = pl.type = 'button'; m.setAttribute('aria-label', '수량 빼기'); pl.setAttribute('aria-label', '수량 더하기');
     m.onclick = () => { if (c.qty > 1) { c.qty--; renderCart(); } };
-    pl.onclick = () => { if (c.qty < 50) { c.qty++; renderCart(); } };
+    pl.onclick = () => {
+      if (p.opts && !reOn() && optLeft(p, c.color, c.size) <= 0) { toast('남은 수량이 없어요'); return; }
+      if (c.qty < 50) { c.qty++; renderCart(); }
+    };
+    const tags = el('div');
+    if (now) tags.appendChild(el('em', 'now', '배송 약 ' + reDays() + '일'));
+    if (later) tags.appendChild(el('em', 're', (now ? '리오더 ' + later + '개' : '리오더') + ' · 약 ' + reDays() + '일'));
+    t.appendChild(tags);
     st.append(m, o, pl); t.appendChild(el('div')); t.lastChild.appendChild(st);
     const r = el('div', 'r'), del = el('button', 'del', '삭제'); del.type = 'button';
     del.onclick = () => { cart.splice(i, 1); renderCart(); };
@@ -453,6 +525,7 @@ function showDone(r) {
   $('dPayBank').hidden = r.payment !== 'bank'; $('dPayCard').hidden = r.payment !== 'card';
   $('dAcct').textContent = r.bank + ' ' + r.account; $('dHolder').textContent = '예금주 ' + r.holder;
   $('dCardNote').textContent = r.cardNotice || '';
+  $('dRe').hidden = !r.reorder; $('dRe').textContent = r.reorder ? '리오더 상품이 포함됐어요. ' + (r.reorderNotice || '') : '';
   $('dDue').textContent = r.payment === 'bank' ? (r.due || '') : '';
   const L = $('dLines'); L.textContent = '';
   const add = (a, b) => { const d = el('div', 'line'); d.append(el('span', '', a), el('span', '', b)); L.appendChild(d); };
@@ -484,6 +557,7 @@ function lookup() {
       c.append(h, el('div', 'sm', o.summary));
       const ln = (a, b) => { const d = el('div', 'line'); d.append(el('span', 'muted', a), el('span', '', b)); c.appendChild(d); };
       ln('결제금액', won(o.total) + ' · ' + o.payment);
+      if (/리오더/.test(o.shipType)) ln('배송', o.shipType + ' (리오더 약 ' + reDays() + '일)');
       if (o.status === '입금대기' && o.payment !== '카드') ln('입금계좌', r.bank + ' ' + r.account + ' (' + r.holder + ')');
       if (o.tracking) ln('송장번호', o.tracking);
       box.appendChild(c);
