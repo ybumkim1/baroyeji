@@ -457,7 +457,7 @@ function showDone(r) {
   const L = $('dLines'); L.textContent = '';
   const add = (a, b) => { const d = el('div', 'line'); d.append(el('span', '', a), el('span', '', b)); L.appendChild(d); };
   add('주문상품', r.summary.split(' / ').length + '건'); add('상품금액', won(r.amount));
-  add('배송비', r.combined ? '0원 (오늘 주문과 합배송)' : won(r.shipping));
+  add('배송비', r.shipping < 0 ? '-' + won(-r.shipping) + ' (15만원 이상 무료배송 · 앞 주문 배송비 차감)' : (r.combined ? '0원 (앞 주문과 합배송)' : won(r.shipping)));
   if (r.fee) add('카드 추가금', won(r.fee));
   if (r.payment === 'bank') add('입금자명', r.depositor);
   $('copyAcct').onclick = () => {
