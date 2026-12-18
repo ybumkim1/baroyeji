@@ -93,6 +93,7 @@ em.now{background:#e7f6ef;color:#0f7b54}em.re{background:var(--acc2);color:var(-
 .step output{width:36px;text-align:center;font-weight:700}
 </style>
   <h2>2. 장바구니 <small id="cartCnt">0개</small></h2>
+  <div class="note" id="cartNote" role="status" style="margin:0 0 10px" hidden></div>
   <div class="card" id="cart"><div class="empty">아직 담은 상품이 없어요.<br>위에서 상품을 눌러 담아주세요.</div></div>
 
 <style>
@@ -219,7 +220,18 @@ details.terms{font-size:13px;color:var(--sub);margin-top:6px}
 .go{height:52px;border:0;border-radius:14px;background:var(--acc);color:#fff;font-size:17px;font-weight:800;padding:0 24px;cursor:pointer}
 .go:disabled{background:#c9c2cc}
 </style>
-<div class="bar" id="bar" hidden><div class="wrap">
+<style>
+/* 담은 상품 미리보기 (하단 고정) */
+.picks{display:flex;align-items:center;gap:10px;width:100%;max-width:640px;margin:0 auto;padding:10px 16px 0;border:0;background:none;text-align:left;cursor:pointer}
+.picks[hidden]{display:none}
+.picks .ths{flex:1;display:flex;gap:6px;overflow:hidden}
+.picks .ths span{position:relative;flex:none;width:40px;height:48px;border-radius:8px;background:#f1ecf2 center/cover no-repeat;display:flex;align-items:center;justify-content:center;font-size:13px;font-weight:800;color:#8d8293}
+.picks .ths i{position:absolute;right:0;top:0;min-width:18px;height:18px;padding:0 4px;border-radius:9px;background:var(--acc);color:#fff;font-size:11px;line-height:18px;font-style:normal;text-align:center}
+.picks b{flex:none;font-size:14px;color:var(--acc)}
+body.hasPicks{padding-bottom:170px}
+body.hasPicks .toast{bottom:156px}
+</style>
+<div class="bar" id="bar" hidden><button type="button" class="picks" id="picks" hidden><span class="ths" id="pickThs"></span><b id="pickCnt"></b></button><div class="wrap">
   <div class="tot"><small id="totSub">상품 0원 + 배송비 0원</small><b id="tot">0원</b></div>
   <button type="button" class="go" id="go" disabled>주문하기</button>
 </div></div>
@@ -426,11 +438,67 @@ $('sAdd').onclick = () => {
 };
 document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSheet(); $('lb').style.display = 'none'; } });
 
+/* ── 장바구니 저장: 나갔다 다시 들어와도 유지 (이 기기에만, 24시간) ── */
+const CART_KEY = 'baroyeji_cart', CART_HOURS = 24;
+let cartReady = false; // 저장된 장바구니를 불러오기 전에는 덮어쓰지 않음
+function saveCart(sending) {
+  if (!cartReady) return;
+  try {
+    if (!cart.length) { localStorage.removeItem(CART_KEY); return; }
+    localStorage.setItem(CART_KEY, JSON.stringify({ t: Date.now(), sending: !!sending,
+      items: cart.map(c => { const p = prod(c.no); return { no: c.no, color: c.color, size: c.size, qty: c.qty, name: p.name, price: p.price }; }) }));
+  } catch (e) {}
+}
+function cartNote(lines) { $('cartNote').textContent = lines.join(' '); $('cartNote').hidden = !lines.length; }
+function loadCart(quiet) {
+  let s = null; const msg = [];
+  try { s = JSON.parse(localStorage.getItem(CART_KEY) || 'null'); } catch (e) {}
+  cart = [];
+  if (s && Array.isArray(s.items) && Date.now() - s.t < CART_HOURS * 3600000) {
+    let gone = 0, less = 0, price = 0;
+    s.items.forEach(x => {
+      const p = prod(x.no);
+      /* 방송마다 같은 번호가 다른 상품일 수 있어 상품명까지 같을 때만 살림 */
+      if (!p || p.name !== x.name || blocked(p) || (p.colors.length ? !p.colors.includes(x.color) : x.color) || (p.sizes.length ? !p.sizes.includes(x.size) : x.size)) { gone++; return; }
+      const want = Math.min(50, Math.max(1, Math.floor(Number(x.qty)) || 1));
+      const left = reOn() ? Infinity : p.opts ? optLeft(p, x.color, x.size)
+        : p.remaining == null ? Infinity : p.remaining - cart.filter(c => c.no === p.no).reduce((a, c) => a + c.qty, 0);
+      if (left <= 0) { gone++; return; }
+      if (left < want) less++;
+      if (p.price !== x.price) price++;
+      cart.push({ no: x.no, color: x.color, size: x.size, qty: Math.min(want, left) });
+    });
+    if (s.sending && cart.length && !quiet) { const w = '방금 주문이 이미 접수됐을 수 있어요. 다시 주문하기 전에 위쪽 [주문조회]에서 확인해주세요.'; msg.push(w); $('err').textContent = w; }
+    if (gone) msg.push('품절되거나 판매가 끝난 상품 ' + gone + '건은 장바구니에서 빠졌어요.');
+    if (less) msg.push('남은 재고에 맞춰 수량을 줄인 상품이 있어요.');
+    if (price) msg.push('담으신 뒤 가격이 바뀐 상품이 있어요. 금액을 확인해주세요.');
+  }
+  cartNote(msg);
+  if (quiet) { cartReady = false; renderCart(); cartReady = true; return; } // 다시 저장하면 창끼리 계속 주고받게 됨
+  cartReady = true; renderCart(s && s.sending);
+  if (cart.length) toast('담아둔 상품을 불러왔어요');
+}
+/* 같은 브라우저의 다른 창에서 담거나 뺀 내용도 맞춤 */
+window.addEventListener('storage', e => { if (e.key === CART_KEY && cartReady && !$('vOrder').hidden && $('go').textContent === '주문하기') loadCart(true); });
+function renderPicks() {
+  const box = $('pickThs'), n = cart.reduce((a, c) => a + c.qty, 0); box.textContent = '';
+  $('picks').hidden = !n; document.body.classList.toggle('hasPicks', !!n);
+  $('pickCnt').textContent = n + '개 담음 · 보기';
+  cart.slice().reverse().forEach(c => {
+    const p = prod(c.no), t = el('span', '', p.photo ? '' : p.no);
+    if (p.photo) t.style.backgroundImage = 'url("' + p.photo.replace(/"/g, '') + '")';
+    if (c.qty > 1) t.appendChild(el('i', '', String(c.qty)));
+    box.appendChild(t);
+  });
+}
+$('picks').onclick = () => { const h = $('cartCnt').parentNode; h.scrollIntoView({ block: 'start' }); };
+
 /* ── 장바구니 ── */
 function prod(no) { return cfg.products.find(p => p.no === no); }
-function renderCart() {
+function renderCart(sending) {
   const box = $('cart'); box.textContent = '';
   cart = cart.filter(c => prod(c.no));
+  saveCart(sending); renderPicks();
   $('cartCnt').textContent = cart.reduce((a, c) => a + c.qty, 0) + '개';
   if (!cart.length) { const e = el('div', 'empty'); e.append('아직 담은 상품이 없어요.', document.createElement('br'), '위에서 상품을 눌러 담아주세요.'); box.appendChild(e); calc(); return; }
   const pool = {};
@@ -510,13 +578,13 @@ $('go').onclick = () => {
     : !/^01\d{8,9}$/.test(phone) ? '연락처를 정확히 입력해주세요.' : !$('addr1').value.trim() ? '주소를 입력해주세요.'
     : (pay === 'bank' && !$('same').checked && !$('dep').value.trim()) ? '입금자명을 입력해주세요.' : !$('agree').checked ? '개인정보 수집·이용에 동의해주세요.' : '';
   if (msg) { $('err').textContent = msg; $('err').scrollIntoView({ block: 'center' }); return; }
-  const go = $('go'); go.disabled = true; go.textContent = '접수 중…';
+  const go = $('go'); go.disabled = true; go.textContent = '접수 중…'; saveCart(true);
   call('submitOrder', {
     platform: plat, nickname: $('nick').value, name, phone: $('phone').value, zip: $('zip').value,
     address: ($('addr1').value + ' ' + $('addr2').value).trim(), memo: $('memo').value, payment: pay,
     depositor: $('same').checked ? name : $('dep').value, consent: true, items: cart
   }).then(r => { saveShip(); showDone(r); })
-    .catch(e => { $('err').textContent = (e && e.message) || '주문을 저장하지 못했어요. 다시 눌러주세요.'; })
+    .catch(e => { saveCart(); $('err').textContent = (e && e.message) || '주문을 저장하지 못했어요. 다시 눌러주세요.'; })
     .finally(() => { go.disabled = !cart.length; go.textContent = '주문하기'; });
 };
 function showDone(r) {
@@ -538,7 +606,7 @@ function showDone(r) {
     navigator.clipboard.writeText(t).then(() => toast('계좌번호를 복사했어요'), () => toast(t));
   };
   $('lPhone').value = $('phone').value; $('lName').value = $('name').value;
-  cart = []; renderCart();
+  cart = []; cartNote([]); renderCart();
 }
 $('again').onclick = () => show('vOrder');
 $('goLook').onclick = () => { show('vLook'); lookup(); };
@@ -576,7 +644,7 @@ call('getConfig').then(c => {
   if (c.contact) { $('contact').href = c.contact; $('contact').hidden = false; }
   $('payCard').hidden = !c.card.on;
   $('cardBox').textContent = (c.card.notice || '') + (c.card.rate ? ' (카드결제 시 ' + c.card.rate + '% 추가)' : '');
-  renderInfo(); renderGrid(); renderCart();
+  renderInfo(); renderGrid(); if (c.open) loadCart(); else renderCart();
   if (location.hash === '#lookup') show('vLook'); else show(c.open ? 'vOrder' : 'vClosed');
 }).catch(e => { $('notice').textContent = '주문서를 불러오지 못했어요. 잠시 후 새로고침 해주세요. ' + ((e && e.message) || ''); });
 }
