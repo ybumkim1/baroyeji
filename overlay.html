@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">
+<title>바로예지 방송 화면</title>
+<!-- 프리즘 웹 위젯용. ?v=card 상품카드 / ?v=guide 주문안내 / 없으면 둘 다. ?no=5 는 시험용 -->
+<style>
+*{box-sizing:border-box;margin:0}
+html,body{background:transparent;overflow:hidden}
+body{font-family:Pretendard,"Apple SD Gothic Neo","Noto Sans KR","Noto Sans CJK KR",sans-serif;color:#221d20;--u:1vw;padding:calc(var(--u)*2);word-break:keep-all}
+body.both{--u:.42vw}
+[hidden]{display:none!important}
+#guide{display:flex;gap:calc(var(--u)*3);align-items:center;background:#fff;border-radius:calc(var(--u)*5);padding:calc(var(--u)*3) calc(var(--u)*4);width:max-content;max-width:100%}
+body:not(.both) #guide{--u:.62vw}
+body.both #guide{margin-bottom:calc(var(--u)*5)}
+#guide b{color:#d81b60}
+#guide p{font-size:calc(var(--u)*7.4);font-weight:700;line-height:1.4}
+#guide .q{text-align:center;font-size:calc(var(--u)*4.4);font-weight:800;flex:none}
+#guide svg{display:block;width:calc(var(--u)*27);height:calc(var(--u)*27)}
+#card{width:calc(var(--u)*96);background:#fff;border-radius:calc(var(--u)*6);overflow:hidden}
+.im{position:relative;aspect-ratio:1/1;background:#eee3e7}
+.im img{width:100%;height:100%;object-fit:cover;object-position:center 40%;display:block}
+.no{position:absolute;z-index:1;left:calc(var(--u)*3);top:calc(var(--u)*3);background:#d81b60;color:#fff;font-weight:800;font-size:calc(var(--u)*11);line-height:1;padding:calc(var(--u)*2.4) calc(var(--u)*4);border-radius:calc(var(--u)*3)}
+.sold{position:absolute;inset:0;display:grid;place-items:center;background:rgba(20,14,17,.6);color:#fff;font-weight:900;font-size:calc(var(--u)*20)}
+.bd{padding:calc(var(--u)*4) calc(var(--u)*5) calc(var(--u)*5)}
+.nm{font-size:calc(var(--u)*7.6);font-weight:700;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pr{font-size:calc(var(--u)*13);font-weight:900;line-height:1.25;color:#d81b60;font-variant-numeric:tabular-nums}
+.op{display:grid;gap:calc(var(--u)*1.4);margin-top:calc(var(--u)*2)}
+.op div{display:flex;justify-content:space-between;gap:calc(var(--u)*3);font-size:calc(var(--u)*6.4);font-weight:700;line-height:1.3}
+.op i{font-style:normal;white-space:nowrap}
+.op .low i{color:#d81b60}
+.op .out{color:#8d8388}.op .out span{text-decoration:line-through}
+.cnt{margin-top:calc(var(--u)*3);background:#221d20;color:#fff;text-align:center;font-weight:800;font-size:calc(var(--u)*6.6);border-radius:calc(var(--u)*3);padding:calc(var(--u)*2)}
+</style></head><body>
+<div id="guide" hidden><p>카톡 🔍 <b>바로예지</b> 검색<br>→ 채널추가 → <b>라방쇼핑몰</b></p><div class="q"><svg viewBox="0 0 33 33" class="segno"><path fill="#fff" d="M0 0h33v33h-33z"/><path class="qrline" stroke="#221d20" d="M2 2.5h7m2 0h4m1 0h1m1 0h1m1 0h2m2 0h7m-29 1h1m5 0h1m1 0h4m1 0h1m1 0h2m2 0h2m1 0h1m5 0h1m-29 1h1m1 0h3m1 0h1m4 0h1m2 0h2m2 0h1m3 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m5 0h2m5 0h2m1 0h1m1 0h3m1 0h1m-29 1h1m1 0h3m1 0h1m1 0h4m1 0h7m2 0h1m1 0h3m1 0h1m-29 1h1m5 0h1m4 0h2m1 0h3m1 0h2m2 0h1m5 0h1m-29 1h7m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h1m1 0h7m-20 1h4m2 0h1m1 0h1m1 0h1m-20 1h1m1 0h1m1 0h1m1 0h1m3 0h1m4 0h3m1 0h2m3 0h1m2 0h1m-27 1h2m4 0h1m2 0h1m2 0h1m2 0h1m3 0h3m2 0h1m2 0h1m-29 1h1m1 0h1m3 0h2m1 0h4m1 0h1m1 0h1m1 0h1m1 0h1m2 0h2m1 0h3m-26 1h1m1 0h1m1 0h1m2 0h5m2 0h4m1 0h1m1 0h1m2 0h1m-26 1h2m1 0h2m1 0h1m1 0h1m1 0h1m1 0h4m3 0h2m2 0h1m1 0h2m-28 1h3m1 0h1m1 0h1m1 0h1m1 0h2m1 0h1m1 0h1m3 0h3m2 0h1m2 0h1m-29 1h3m2 0h2m1 0h2m2 0h2m3 0h1m5 0h3m1 0h2m-28 1h1m2 0h1m3 0h1m2 0h1m3 0h5m5 0h1m1 0h1m-28 1h2m4 0h1m1 0h2m1 0h2m3 0h8m1 0h1m1 0h2m-27 1h2m3 0h1m4 0h2m2 0h1m3 0h3m2 0h2m1 0h1m-29 1h1m1 0h1m3 0h1m2 0h4m1 0h1m2 0h1m3 0h1m5 0h2m-28 1h1m1 0h3m2 0h1m2 0h5m1 0h2m1 0h1m2 0h1m1 0h1m1 0h1m-28 1h1m1 0h6m3 0h2m1 0h2m1 0h1m2 0h5m-17 1h2m1 0h1m2 0h1m1 0h2m1 0h2m3 0h1m1 0h3m-29 1h7m3 0h2m1 0h1m3 0h4m1 0h1m1 0h2m1 0h2m-29 1h1m5 0h1m2 0h3m4 0h2m2 0h1m3 0h2m1 0h1m-28 1h1m1 0h3m1 0h1m1 0h2m2 0h1m2 0h3m2 0h5m2 0h2m-29 1h1m1 0h3m1 0h1m2 0h1m2 0h2m2 0h2m1 0h3m1 0h2m1 0h3m-29 1h1m1 0h3m1 0h1m1 0h4m1 0h1m2 0h1m1 0h2m1 0h1m1 0h3m2 0h1m-29 1h1m5 0h1m2 0h1m1 0h1m2 0h1m2 0h5m5 0h1m-28 1h7m1 0h2m1 0h1m5 0h1m2 0h3m2 0h1m1 0h2"/></svg>QR 주문</div></div>
+<div id="card" hidden><div class="im"><img alt="" referrerpolicy="no-referrer"><span class="no"></span><span class="sold" hidden></span></div>
+<div class="bd"><div class="nm"></div><div class="pr"></div><div class="op"></div><div class="cnt" hidden></div></div></div>
+<script>
+{
+const API='https://script.google.com/macros/s/AKfycbxPj8JIhcIXWw3_brFX6KkYuDIJ5BMtEliN3tb28EEHDRnOnUgnC5rfN5RqQa9suXxf/exec';
+const qp=new URLSearchParams(window.OVERLAY_TEST||location.search), v=qp.get('v')||'both', $=s=>document.querySelector(s);
+document.body.className=v; $('#guide').hidden=v==='card';
+const LOW=3, MAX=6;   /* 3개 이하면 강조, 옵션은 6줄까지 */
+function options(p){
+  const box=$('.op'); box.textContent='';
+  const row=(a,b,c)=>{const d=document.createElement('div'),s=document.createElement('span'),i=document.createElement('i');d.className=c||'';s.textContent=a;i.textContent=b||'';d.append(s,i);box.append(d);};
+  const zs=p.sizes.length?p.sizes:[''], cs=p.colors.length?p.colors:[''];
+  if(!p.opts){ if(p.colors.length)row(p.colors.join(' · ')); if(p.sizes.length)row(p.sizes.join(' · ')); return; }
+  const all=[]; cs.forEach(c=>zs.forEach(z=>all.push([c,z,p.opts[[c,z].filter(Boolean).join('/')]||0])));
+  if(all.length<=MAX) all.forEach(([c,z,n])=>row([c,zs.length>1?z:''].filter(Boolean).join(' ')||z,n?n+'개 남음':'품절',n?(n<=LOW?'low':''):'out'));
+  else cs.forEach(c=>{const l=all.filter(x=>x[0]===c&&x[2]);row(c||'사이즈',l.length?l.map(x=>x[1]).join(' · '):'품절',l.length?'':'out');});
+}
+function draw(cfg){
+  const no=String(qp.get('no')||cfg.now||'').trim(), p=cfg.products.find(x=>x.no===no);
+  $('#card').hidden=v==='guide'||!p; if(!p)return;
+  const im=$('.im img'); if(im.dataset.u!==p.photo){im.dataset.u=p.photo||'';im.style.visibility=p.photo?'':'hidden';if(p.photo)im.src=p.photo;}
+  $('.no').textContent=p.no+'번'; $('.nm').textContent=p.name; $('.pr').textContent=Number(p.price).toLocaleString('ko-KR')+'원';
+  const re=cfg.reorder&&cfg.reorder.on; $('.sold').hidden=p.remaining!==0; $('.sold').textContent=re?'리오더':'품절';
+  options(p);
+  const n=cfg.nowOrders||0; $('.cnt').hidden=!n; $('.cnt').textContent='주문확정 '+n+'개';
+}
+let busy=false;
+async function tick(){ if(busy)return; busy=true;
+  try{const j=await fetch(API+'?action=config').then(r=>r.json()); if(j.ok)draw(j.result);}catch(e){/* 끊기면 마지막 화면 유지 */}
+  busy=false; }
+window.OVERLAY_DRAW=draw;
+if(v!=='guide'){tick();setInterval(tick,8000);}
+}
+</script></body></html>
